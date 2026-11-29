@@ -1,7 +1,7 @@
 {
-  "version": 26,
+  "version": 27,
   "minAppVersion": "1.0.0",
-  "updatedAt": "2026-11-15",
+  "updatedAt": "2026-11-28",
   "platforms": {
     "instagram": {
       "name": "Instagram",
@@ -929,6 +929,74 @@
         "killInstallBanner",
         "fbHome"
       ]
+    },
+    "tiktok": {
+      "name": "TikTok",
+      "home": "https://www.tiktok.com/messages",
+      "minApp": "1.0.6",
+      "userAgent": "desktop",
+      "hosts": [
+        "tiktok.com",
+        "tiktokcdn.com",
+        "tiktokcdn-us.com",
+        "ttwstatic.com",
+        "tiktokv.com"
+      ],
+      "redirects": [
+        {
+          "match": "^/(foryou(/|$)|en/?$|$)",
+          "to": "/messages",
+          "toggle": "foryou"
+        },
+        {
+          "match": "^/explore(/|$)",
+          "to": "/messages",
+          "toggle": "explore"
+        },
+        {
+          "match": "^/(live|shortdrama)(/|$)",
+          "to": "/messages",
+          "toggle": "live"
+        }
+      ],
+      "allow": [],
+      "blockRequests": [],
+      "toggles": {
+        "foryou": {
+          "label": "Hide For You",
+          "detail": "TikTok opens on your messages. The For You feed and its button are gone.",
+          "default": true,
+          "css": [
+            "div:has(> [data-e2e='nav-foryou'])"
+          ]
+        },
+        "explore": {
+          "label": "Hide Explore",
+          "detail": "Removes the Explore page and its button.",
+          "default": true,
+          "css": [
+            "div:has(> [data-e2e='nav-explore'])"
+          ]
+        },
+        "live": {
+          "label": "Hide LIVE and short dramas",
+          "detail": "Removes both pages and their buttons.",
+          "default": true,
+          "css": [
+            "div:has(> [data-e2e='nav-live'])",
+            "div:has(> [data-e2e='nav-short-drama'])"
+          ]
+        },
+        "shop": {
+          "label": "Hide Shop",
+          "detail": "Removes the Shop button.",
+          "default": true,
+          "css": [
+            "div:has(> [data-e2e='nav-shop'])"
+          ]
+        }
+      },
+      "js": []
     }
   },
   "jsLibrary": {
