@@ -1,7 +1,7 @@
 {
-  "version": 27,
+  "version": 28,
   "minAppVersion": "1.0.0",
-  "updatedAt": "2026-11-28",
+  "updatedAt": "2026-11-29",
   "platforms": {
     "instagram": {
       "name": "Instagram",
@@ -255,7 +255,8 @@
         "igViewerFit",
         "killInstallBanner",
         "igHomeFeed",
-        "igExplore"
+        "igExplore",
+        "igZoom"
       ]
     },
     "youtube": {
