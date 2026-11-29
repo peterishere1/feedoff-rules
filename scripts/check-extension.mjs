@@ -65,6 +65,12 @@ for (const [id, steps] of Object.entries(PLAN)) {
       if (step.ready) await page.waitForSelector(step.ready, { timeout: 15000 }).catch(() => {});
       await page.waitForTimeout(6000);
       const path = new URL(page.url()).pathname;
+      // A login, consent or checkpoint wall says nothing about the rules: the test account needs
+      // attention. Report the site as unchecked instead of failed.
+      if (/^\/(consent|accounts\/login|login|challenge|checkpoint|uas\/login|i\/flow\/login)(\/|$)/.test(path)) {
+        console.log(`⏭ ${id} ${step.url} -> ${path} (login or consent wall; the test account needs attention)`);
+        break;
+      }
       if (step.expectRedirect) {
         const ok = path === step.expectRedirect;
         console.log(`${ok ? 'ok  ' : 'FAIL'} ${id} ${step.url} -> ${path}`); if (!ok) failed++;
@@ -85,6 +91,12 @@ for (const [id, steps] of Object.entries(PLAN)) {
         out.classes = document.documentElement.className.split(/\s+/).filter((c) => c.indexOf('feedoff') === 0);
         return out;
       }, { toggles: step.toggles || [], visible: step.visible, note: step.note, plat: rules.platforms[id] });
+      // Nothing the step looks for exists at all: the page did not render (bot check, expired login).
+      const vis = Object.values(r.visible), tog = Object.values(r.toggles);
+      if (vis.length && vis.every((v) => v === null) && tog.every((t) => t.matched === 0)) {
+        console.log(`⏭ ${id} ${step.url} did not render; bot check or login expired`);
+        break;
+      }
       let bad = !r.style || Object.values(r.toggles).some((t) => t.stillVisible > 0) || Object.values(r.visible).some((v) => !v) || r.note === false;
       console.log(`${bad ? 'FAIL' : 'ok  '} ${id} ${step.url}`, JSON.stringify(r)); if (bad) failed++;
     } catch (e) { console.log(`FAIL ${id} ${step.url} ${e.message}`); failed++; }

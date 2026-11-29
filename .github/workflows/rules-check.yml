@@ -2,10 +2,10 @@ name: Rules check
 
 # Runs in the public feedoff-rules repo (unlimited free Actions minutes). Checks that every CSS
 # selector in rules.json still matches something on the live mobile sites. Logged-in pages use
-# saved Playwright sessions stored as the FEEDOFF_STATE_* secrets.
+# saved Playwright sessions stored as the FEEDOFF_STATE_* secrets. Scheduled four times a day.
 on:
   schedule:
-    - cron: "17 6 * * *"
+    - cron: "17 0,6,12,18 * * *"
   pull_request:
   push:
     branches: [main]
@@ -27,6 +27,8 @@ jobs:
         run: node build.mjs && git diff --exit-code rules.json
       - name: Install Playwright WebKit
         run: npm install && npx playwright install --with-deps webkit
+      # Each check gets one retry after a pause: a single page that fails to load from a
+      # datacenter address should not raise an alert.
       - name: Check selectors against the live sites
         env:
           FEEDOFF_STATE_INSTAGRAM: ${{ secrets.FEEDOFF_STATE_INSTAGRAM }}
@@ -34,24 +36,68 @@ jobs:
           FEEDOFF_STATE_X: ${{ secrets.FEEDOFF_STATE_X }}
           FEEDOFF_STATE_REDDIT: ${{ secrets.FEEDOFF_STATE_REDDIT }}
           FEEDOFF_STATE_LINKEDIN: ${{ secrets.FEEDOFF_STATE_LINKEDIN }}
-        run: node scripts/check-selectors.mjs
+        run: |
+          set -o pipefail
+          mkdir -p report
+          node scripts/check-selectors.mjs | tee report/cloud-selectors.log \
+            || { sleep 90; node scripts/check-selectors.mjs | tee report/cloud-selectors.log; }
       - name: Check text-based hides on the logged-in feeds
         env:
           FEEDOFF_STATE_INSTAGRAM: ${{ secrets.FEEDOFF_STATE_INSTAGRAM }}
-        run: node scripts/check-text.mjs
+        run: |
+          set -o pipefail
+          node scripts/check-text.mjs | tee report/cloud-text.log \
+            || { sleep 90; node scripts/check-text.mjs | tee report/cloud-text.log; }
+      # Instagram and YouTube are the two sites this runner is expected to see. If either was
+      # skipped (expired login, consent wall, bot check), its rules went unchecked.
+      - name: List sites that went unchecked
+        id: blind
+        if: always()
+        run: |
+          blind="$(cat report/cloud-*.log 2>/dev/null | grep -E '^⏭ (instagram|youtube)' | sed -E 's/^⏭ ([a-z]+).*/\1/' | sort -u | tr '\n' ' ' | sed 's/ $//')"
+          echo "sites=$blind" >> "$GITHUB_OUTPUT"
+          echo "Unchecked: ${blind:-none}"
       - name: Upload report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: selector-report
           path: report/
-      - name: Open an issue on failure
-        if: failure() && github.event_name == 'schedule'
+      - name: Open, update or close the alert issues
+        if: always() && github.event_name == 'schedule'
         uses: actions/github-script@v7
+        env:
+          OUTCOME: ${{ job.status }}
+          BLIND: ${{ steps.blind.outputs.sites }}
         with:
           script: |
-            const title = `Nightly rules check failed (${new Date().toISOString().slice(0,10)})`;
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const day = new Date().toISOString().slice(0, 10);
             const { data: open } = await github.rest.issues.listForRepo({ ...context.repo, state: 'open', labels: 'rules' });
-            if (open.some(i => i.title.startsWith('Nightly rules check failed'))) return;
-            await github.rest.issues.create({ ...context.repo, title, labels: ['rules'],
-              body: `A toggle has no live selector, or suggested posts and ads are getting past the text-based hides. See the run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}` });
+            // One open issue per kind. While the problem lasts, at most one comment a day; when it clears, close.
+            async function track(prefix, active, title, body, cleared) {
+              const issue = open.find((i) => i.title.startsWith(prefix));
+              if (active && !issue) {
+                await github.rest.issues.create({ ...context.repo, title, labels: ['rules'], body });
+              } else if (active && issue) {
+                const { data: comments } = await github.rest.issues.listComments({ ...context.repo, issue_number: issue.number, per_page: 100 });
+                const last = comments.length ? comments[comments.length - 1].created_at : issue.created_at;
+                if (Date.now() - new Date(last).getTime() > 20 * 3600 * 1000) {
+                  await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body: `Still happening (${day}). ${run}` });
+                }
+              } else if (!active && issue) {
+                await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body: `${cleared} ${run}` });
+                await github.rest.issues.update({ ...context.repo, issue_number: issue.number, state: 'closed' });
+              }
+            }
+            const failed = process.env.OUTCOME === 'failure';
+            await track('Rules check failed', failed, `Rules check failed (${day})`,
+              `A toggle has no live selector, or suggested posts and ads are getting past the text-based hides. See the run: ${run}`,
+              'The scheduled check is passing again.');
+            const blind = (process.env.BLIND || '').trim();
+            // Only judge visibility on a run that otherwise passed: a failed run has its own issue.
+            if (!failed) {
+              await track('Rules check cannot see', !!blind, `Rules check cannot see ${blind} (${day})`,
+                `The scheduled check could not load ${blind} (expired test login, consent wall or bot check), so its rules are not being checked. Refresh the saved session and update the FEEDOFF_STATE_* secret. See the run: ${run}`,
+                'The scheduled check can see every expected site again.');
+            }
