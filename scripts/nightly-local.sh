@@ -47,6 +47,16 @@ for p in instagram youtube x reddit linkedin facebook; do
   f=".state/$p.json"; [ -f "$f" ] && export "FEEDOFF_STATE_$(echo $p | tr a-z A-Z)=$(cat "$f")"
 done
 
+# Instagram is signed in to once a day, from this Mac only. More than that got the test account
+# locked (29 Nov 2026). Later runs the same day leave Instagram out and do not count it as unchecked.
+IG_DAY=report/.instagram-day
+SKIP_SITES=""
+if [ "$(cat "$IG_DAY" 2>/dev/null)" = "$(date +%F)" ]; then
+  unset FEEDOFF_STATE_INSTAGRAM; SKIP_SITES="instagram"
+else
+  date +%F > "$IG_DAY"
+fi
+
 run_checks() {
   node scripts/check-selectors.mjs > report/local.log 2>&1 \
     && node scripts/check-text.mjs >> report/local.log 2>&1 \
@@ -54,7 +64,7 @@ run_checks() {
 }
 
 # Sites the run could not see (expired login, consent wall, bot check). Their rules went unchecked.
-unchecked() { grep -E '^(⏭|skip) ' report/local.log | sed -E 's/^(⏭|skip) ([a-z]+).*/\2/' | sort -u | tr '\n' ' ' | sed 's/ $//'; }
+unchecked() { grep -E '^(⏭|skip) ' report/local.log | sed -E 's/^(⏭|skip) ([a-z]+).*/\2/' | sort -u | grep -v -x "${SKIP_SITES:-none}" | tr '\n' ' ' | sed 's/ $//'; }
 notify() { osascript -e "display notification \"$2\" with title \"$1\""; }
 STREAK=report/.unchecked-streak
 

@@ -30,8 +30,10 @@ jobs:
       # Each check gets one retry after a pause: a single page that fails to load from a
       # datacenter address should not raise an alert.
       - name: Check selectors against the live sites
+        # No Instagram login here. Instagram locked the test account on 29 Nov 2026 after one session
+        # was used from several datacenter addresses in a few hours; its logged-in check now runs
+        # only from the Mac (scripts/nightly-local.sh), once a day.
         env:
-          FEEDOFF_STATE_INSTAGRAM: ${{ secrets.FEEDOFF_STATE_INSTAGRAM }}
           FEEDOFF_STATE_YOUTUBE: ${{ secrets.FEEDOFF_STATE_YOUTUBE }}
           FEEDOFF_STATE_X: ${{ secrets.FEEDOFF_STATE_X }}
           FEEDOFF_STATE_REDDIT: ${{ secrets.FEEDOFF_STATE_REDDIT }}
@@ -42,19 +44,17 @@ jobs:
           node scripts/check-selectors.mjs | tee report/cloud-selectors.log \
             || { sleep 90; node scripts/check-selectors.mjs | tee report/cloud-selectors.log; }
       - name: Check text-based hides on the logged-in feeds
-        env:
-          FEEDOFF_STATE_INSTAGRAM: ${{ secrets.FEEDOFF_STATE_INSTAGRAM }}
         run: |
           set -o pipefail
           node scripts/check-text.mjs | tee report/cloud-text.log \
             || { sleep 90; node scripts/check-text.mjs | tee report/cloud-text.log; }
-      # Instagram and YouTube are the two sites this runner is expected to see. If either was
-      # skipped (expired login, consent wall, bot check), its rules went unchecked.
+      # YouTube is the site this runner is expected to see. If it was skipped (expired login,
+      # consent wall, bot check), its rules went unchecked.
       - name: List sites that went unchecked
         id: blind
         if: always()
         run: |
-          blind="$(cat report/cloud-*.log 2>/dev/null | grep -E '^⏭ (instagram|youtube)' | sed -E 's/^⏭ ([a-z]+).*/\1/' | sort -u | tr '\n' ' ' | sed 's/ $//')"
+          blind="$(cat report/cloud-*.log 2>/dev/null | grep -E '^⏭ youtube' | sed -E 's/^⏭ ([a-z]+).*/\1/' | sort -u | tr '\n' ' ' | sed 's/ $//')"
           echo "sites=$blind" >> "$GITHUB_OUTPUT"
           echo "Unchecked: ${blind:-none}"
       - name: Upload report
