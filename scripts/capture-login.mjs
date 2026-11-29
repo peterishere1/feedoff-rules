@@ -16,15 +16,20 @@ const cookieFile = ci !== -1 ? process.argv[ci + 1] : null;
 // Or --tokens: paste the session cookies from a browser you are already logged in on (X blocks
 // logins made inside an automated browser). Input is hidden and never echoed.
 const useTokens = process.argv.includes('--tokens');
-const TOKENS = { x: { domain: '.x.com', names: ['auth_token', 'ct0'], lengths: { auth_token: 40, ct0: 160 } } };
+const TOKENS = {
+  x: { domain: '.x.com', site: 'https://x.com', names: ['auth_token', 'ct0'], lengths: { auth_token: 40, ct0: 160 }, httpOnly: ['auth_token'] },
+  // TikTok also refuses logins made in an automated browser ("Maximum number of attempts reached").
+  tiktok: { domain: '.tiktok.com', site: 'https://www.tiktok.com', names: ['sessionid'], lengths: { sessionid: 32 }, httpOnly: ['sessionid'] },
+};
 const rules = JSON.parse(readFileSync(join(here, '../rules.json'), 'utf8'));
-const p = rules.platforms[platform];
+// A site can have a saved login before it has rules (TikTok while it is being scoped).
+const p = rules.platforms[platform] || (TOKENS[platform] && { name: platform, home: TOKENS[platform].site });
 if (!p) { console.error('unknown platform; one of', Object.keys(rules.platforms).join(', ')); process.exit(1); }
 
 if (useTokens) {
   const spec = TOKENS[platform];
   if (!spec) { console.error(`--tokens is set up for: ${Object.keys(TOKENS).join(', ')}`); process.exit(1); }
-  console.log(`In Chrome, open ${p.home}, press Cmd-Option-I, choose Application > Cookies > https://x.com, and copy each value below.`);
+  console.log(`In Chrome, open ${p.home}, press Cmd-Option-I, choose Application > Cookies > ${spec.site}, and copy each value below.`);
   // Hidden line reader: raw mode on a TTY so nothing is echoed; leftover characters carry over to the next prompt.
   const pending = []; let buf = ''; const waiters = [];
   process.stdin.setRawMode?.(true); process.stdin.resume(); process.stdin.setEncoding('utf8');
@@ -50,7 +55,7 @@ if (useTokens) {
     const want = spec.lengths && spec.lengths[name];
     if (want && value.length > want) { console.log(`${name}: got ${value.length} characters, keeping the first ${want}`); value = value.slice(0, want); }
     if (want && value.length < want) console.log(`${name}: expected ${want} characters, got ${value.length}; X may reject it`);
-    cookies.push({ name, value, domain: spec.domain, path: '/', secure: true, httpOnly: name === 'auth_token', sameSite: 'None', expires: Math.floor(Date.now() / 1000) + 180 * 86400 });
+    cookies.push({ name, value, domain: spec.domain, path: '/', secure: true, httpOnly: spec.httpOnly.includes(name), sameSite: 'None', expires: Math.floor(Date.now() / 1000) + 180 * 86400 });
   }
   mkdirSync(join(here, '../.state'), { recursive: true });
   const out = join(here, `../.state/${platform}.json`);
