@@ -63,7 +63,10 @@ finish_ok() {
   if [ -z "$blind" ]; then
     echo "$(date) ok$1" >> report/local-history.log; rm -f "$STREAK"
   else
-    local n=$(( $(cat "$STREAK" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$STREAK"
+    # Count runs in a row with the same sites unchecked; one flaky page load on a different site starts over.
+    local n=1
+    [ "$(sed -n 2p "$STREAK" 2>/dev/null)" = "$blind" ] && n=$(( $(sed -n 1p "$STREAK") + 1 ))
+    printf '%s\n%s\n' "$n" "$blind" > "$STREAK"
     echo "$(date) ok$1, unchecked: $blind" >> report/local-history.log
     # Second run in a row, then once every ninth (about every three days at three runs a day).
     if [ "$n" -eq 2 ] || [ $(( n % 9 )) -eq 0 ]; then
