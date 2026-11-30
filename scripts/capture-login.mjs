@@ -20,6 +20,8 @@ const TOKENS = {
   x: { domain: '.x.com', site: 'https://x.com', names: ['auth_token', 'ct0'], lengths: { auth_token: 40, ct0: 160 }, httpOnly: ['auth_token'] },
   // TikTok also refuses logins made in an automated browser ("Maximum number of attempts reached").
   tiktok: { domain: '.tiktok.com', site: 'https://www.tiktok.com', names: ['sessionid'], lengths: { sessionid: 32 }, httpOnly: ['sessionid'] },
+  // Instagram locks test accounts that sign in inside an automated browser; reuse a session made in Chrome.
+  instagram: { domain: '.instagram.com', site: 'https://www.instagram.com', names: ['sessionid'], httpOnly: ['sessionid'] },
 };
 const rules = JSON.parse(readFileSync(join(here, '../rules.json'), 'utf8'));
 // A site can have a saved login before it has rules (TikTok while it is being scoped).
@@ -54,7 +56,7 @@ if (useTokens) {
     // Some terminals deliver a paste more than once; a known-length token is cut back to one copy.
     const want = spec.lengths && spec.lengths[name];
     if (want && value.length > want) { console.log(`${name}: got ${value.length} characters, keeping the first ${want}`); value = value.slice(0, want); }
-    if (want && value.length < want) console.log(`${name}: expected ${want} characters, got ${value.length}; X may reject it`);
+    if (want && value.length < want) console.log(`${name}: expected ${want} characters, got ${value.length}; the site may reject it`);
     cookies.push({ name, value, domain: spec.domain, path: '/', secure: true, httpOnly: spec.httpOnly.includes(name), sameSite: 'None', expires: Math.floor(Date.now() / 1000) + 180 * 86400 });
   }
   mkdirSync(join(here, '../.state'), { recursive: true });
