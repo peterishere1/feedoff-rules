@@ -19,4 +19,24 @@
   allow();
   setTimeout(allow, 800);
   FO && FO.onSweep(allow);
+  // Stories and other full-screen viewers turn browser gestures off (touch-action) and cancel touches
+  // for their own tap and swipe handling, which also blocks pinch. For two-finger touches only: give
+  // pinch back on the elements under the fingers and keep the page from cancelling the gesture.
+  function allowPinch(el) {
+    for (var n = el; n && n.nodeType === 1 && n !== document.documentElement; n = n.parentElement) {
+      if (n.__foPinch) continue;
+      var ta = getComputedStyle(n).touchAction || '';
+      if (ta === 'none') n.style.setProperty('touch-action', 'pinch-zoom', 'important');
+      else if (/^pan-/.test(ta) && ta.indexOf('pinch-zoom') === -1) n.style.setProperty('touch-action', ta + ' pinch-zoom', 'important');
+      n.__foPinch = true;
+    }
+  }
+  // One finger down already decides touch-action for the gesture, so prepare the elements on every touch.
+  window.addEventListener('touchstart', function (e) {
+    try { allowPinch(e.target); } catch (err) {}
+    if (e.touches.length > 1) e.stopImmediatePropagation();
+  }, true);
+  window.addEventListener('touchmove', function (e) {
+    if (e.touches.length > 1) e.stopImmediatePropagation();
+  }, true);
 })();
