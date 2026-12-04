@@ -51,3 +51,8 @@ if (existsSync(engine)) {
 
 build('src/rules.base.json', 'rules.json', ['src/js']);
 build('src/desktop.base.json', 'desktop.json', ['src/js-desktop', 'src/js']);
+
+// The Safari extension inside the iPhone app bundles the mobile rules; rebuild its copy too.
+// (The public rules repo has no FeedOffSafari/ folder.)
+const safari = join(here, '../FeedOffSafari/build.mjs');
+if (existsSync(safari)) await import(safari);
