@@ -28,11 +28,20 @@
   };
   FO.onSweep = function (fn) { FO.sweeps.push(fn); };
   function norm(x) { return (x || '').replace(/[‘’ʼ]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase(); }
+  // Safari on iPhone doesn't hold the scroll position when something above the screen changes
+  // height, so hiding a post up there makes the feed jump. Measure the change and undo it.
+  // Chrome anchors scrolling itself, so there this does nothing.
+  var shift = 0, anchors = !!(window.CSS && CSS.supports && CSS.supports('overflow-anchor', 'auto'));
+  function mark(el, v) {
+    var r = anchors ? null : el.getBoundingClientRect();
+    if (v === null) el.removeAttribute('data-feedoff-hidden'); else el.setAttribute('data-feedoff-hidden', v);
+    if (r && r.top < 0) shift += el.getBoundingClientRect().height - r.height;
+  }
   FO.sweep = function () {
     document.querySelectorAll('[data-feedoff-hidden]').forEach(function (el) {
       if (el.hasAttribute('data-feedoff-after')) return;
       if (el.querySelectorAll('article').length > 1 || (el.textContent || '').length > 6000) {
-        el.removeAttribute('data-feedoff-hidden'); el.removeAttribute('data-feedoff-note');
+        mark(el, null); el.removeAttribute('data-feedoff-note');
       }
     });
     FO.textRules.forEach(function (r) {
@@ -62,19 +71,19 @@
             }
             if (block === document.body || block.querySelector('article')) return;
             if (block.getAttribute('data-feedoff-hidden') !== 'end') {
-              block.setAttribute('data-feedoff-hidden', 'end'); block.setAttribute('data-feedoff-after', '1');
+              mark(block, 'end'); block.setAttribute('data-feedoff-after', '1');
               block.setAttribute('data-feedoff-note', (r.placeholder && r.placeholder.end) || (r.placeholder && r.placeholder.title) || '');
             }
             var sib = block.nextElementSibling;
             while (sib) {
-              if (sib.getAttribute('data-feedoff-hidden') !== 'stop') { sib.setAttribute('data-feedoff-hidden', 'stop'); sib.setAttribute('data-feedoff-after', '1'); sib.removeAttribute('data-feedoff-note'); }
+              if (sib.getAttribute('data-feedoff-hidden') !== 'stop') { mark(sib, 'stop'); sib.setAttribute('data-feedoff-after', '1'); sib.removeAttribute('data-feedoff-note'); }
               sib = sib.nextElementSibling;
             }
             var all; try { all = document.querySelectorAll(r.selector); } catch (e) { return; }
             all.forEach(function (post) {
               if (!(leaf.compareDocumentPosition(post) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
               if (post.getAttribute('data-feedoff-hidden') === 'stop') return;
-              post.setAttribute('data-feedoff-hidden', 'stop'); post.setAttribute('data-feedoff-after', '1'); post.removeAttribute('data-feedoff-note');
+              mark(post, 'stop'); post.setAttribute('data-feedoff-after', '1'); post.removeAttribute('data-feedoff-note');
             });
             return;
           }
@@ -82,7 +91,7 @@
           if (el.getBoundingClientRect().height > window.innerHeight * 2.5) return;
           var prev = el.previousElementSibling;
           var first = !(prev && prev.hasAttribute('data-feedoff-hidden')) && r.placeholder && r.placeholder.title;
-          el.setAttribute('data-feedoff-hidden', first ? 'first' : 'more');
+          mark(el, first ? 'first' : 'more');
           if (first) el.setAttribute('data-feedoff-note', r.placeholder.title);
         });
         return;
@@ -99,7 +108,7 @@
           if (t.indexOf(r.contains[i]) !== -1) {
             var prev = el.previousElementSibling;
             var first = !(prev && prev.hasAttribute('data-feedoff-hidden')) && r.placeholder && r.placeholder.title;
-            el.setAttribute('data-feedoff-hidden', first ? 'first' : 'more');
+            mark(el, first ? 'first' : 'more');
             if (first) el.setAttribute('data-feedoff-note', r.placeholder.title);
             break;
           }
@@ -114,18 +123,21 @@
       all.slice(0, lastVisible + 1).forEach(function (el) {
         if (el.hasAttribute('data-feedoff-after')) return;
         var v = el.getAttribute('data-feedoff-hidden');
-        if (v === 'end' || v === 'stop') { el.setAttribute('data-feedoff-hidden', v === 'end' ? 'first' : 'more'); if (v === 'end') el.setAttribute('data-feedoff-note', r.placeholder.title || ''); }
+        if (v === 'end' || v === 'stop') { mark(el, v === 'end' ? 'first' : 'more'); if (v === 'end') el.setAttribute('data-feedoff-note', r.placeholder.title || ''); }
       });
       var tail = all.slice(lastVisible + 1).filter(function (el) { return el.hasAttribute('data-feedoff-hidden') && !el.hasAttribute('data-feedoff-after'); });
       if (tail.length < 5) return;
       tail.forEach(function (el, idx) {
         var want = idx === 0 ? 'end' : 'stop';
         if (el.getAttribute('data-feedoff-hidden') !== want) {
-          el.setAttribute('data-feedoff-hidden', want);
+          mark(el, want);
           if (want === 'end') el.setAttribute('data-feedoff-note', r.placeholder.end); else el.removeAttribute('data-feedoff-note');
         }
       });
     });
+    // Put the page back where it was if hiding something above the screen moved it.
+    if (Math.abs(shift) >= 1) window.scrollBy(0, shift);
+    shift = 0;
     FO.sweeps.forEach(function (fn) { try { fn(); } catch (e) {} });
   };
   FO.setRedirects = function (redirects, allow, home) { FO.redirects = redirects; FO.allow = allow; FO.home = home; FO.checkPath(); };
@@ -145,6 +157,38 @@
     if (scheduled) return; scheduled = true;
     requestAnimationFrame(function () { scheduled = false; styleEl(); FO.sweep(); });
   });
+  // Hold the page still. Instagram swaps posts that scroll off the top for blank spacers sized
+  // from the post's original height, so every post we collapsed makes the feed lurch back when
+  // it leaves the screen. Each frame, check that the post being looked at is where the scroll
+  // position says it should be; if the page moved under it, scroll by the difference.
+  var anc = null, ancTop = 0, ancY = 0;
+  function hold(){
+    requestAnimationFrame(hold);
+    if (anchors || !FO.textRules.length || document.hidden) return;
+    var y = window.scrollY;
+    if (anc && anc.isConnected && !anc.hasAttribute('data-feedoff-hidden')) {
+      var top = anc.getBoundingClientRect().top;
+      var drift = top - (ancTop - (y - ancY));
+      if (y > 0 && Math.abs(drift) > 24 && Math.abs(drift) < 6000) {
+        window.scrollBy(0, drift);
+        y = window.scrollY; top = anc.getBoundingClientRect().top;
+      }
+      if (top + anc.offsetHeight > 80 && top < window.innerHeight) { ancTop = top; ancY = y; return; }
+    }
+    anc = null;
+    if (!document.querySelector('[data-feedoff-hidden]')) return;
+    var seen = {};
+    for (var i = 0; i < FO.textRules.length && !anc; i++) {
+      var sel = FO.textRules[i].selector; if (!sel || seen[sel]) continue; seen[sel] = 1;
+      var list; try { list = document.querySelectorAll(sel); } catch(e) { continue; }
+      for (var k = 0; k < list.length; k++) {
+        if (list[k].hasAttribute('data-feedoff-hidden')) continue;
+        var r = list[k].getBoundingClientRect();
+        if (r.bottom > 80 && r.top < window.innerHeight && r.height > 60) { anc = list[k]; ancTop = r.top; ancY = y; break; }
+      }
+    }
+  }
+  requestAnimationFrame(hold);
   function start() { styleEl(); FO.sweep(); obs.observe(document.documentElement, { childList: true, subtree: true }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   // history.pushState lives in the page world, which a content script cannot patch; poll the path instead.
