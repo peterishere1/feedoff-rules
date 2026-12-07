@@ -1,7 +1,7 @@
 {
-  "version": 31,
+  "version": 32,
   "minAppVersion": "1.0.0",
-  "updatedAt": "2026-12-03",
+  "updatedAt": "2026-12-07",
   "platforms": {
     "instagram": {
       "name": "Instagram",
@@ -257,6 +257,9 @@
         "igHomeFeed",
         "igExplore",
         "igZoom"
+      ],
+      "jsAtStart": [
+        "noPasskey"
       ]
     },
     "youtube": {
@@ -387,6 +390,7 @@
         "ytAdSkip"
       ],
       "jsAtStart": [
+        "noPasskey",
         "ytAdPrune"
       ]
     },
@@ -519,6 +523,9 @@
       "js": [
         "killInstallBanner",
         "xFollowingOnly"
+      ],
+      "jsAtStart": [
+        "noPasskey"
       ]
     },
     "reddit": {
@@ -615,6 +622,9 @@
       "js": [
         "killInstallBanner",
         "redditHome"
+      ],
+      "jsAtStart": [
+        "noPasskey"
       ]
     },
     "linkedin": {
@@ -762,6 +772,9 @@
       "js": [
         "killInstallBanner",
         "linkedinHome"
+      ],
+      "jsAtStart": [
+        "noPasskey"
       ]
     },
     "facebook": {
@@ -928,6 +941,9 @@
       "js": [
         "killInstallBanner",
         "fbHome"
+      ],
+      "jsAtStart": [
+        "noPasskey"
       ]
     },
     "tiktok": {
@@ -996,7 +1012,10 @@
           ]
         }
       },
-      "js": []
+      "js": [],
+      "jsAtStart": [
+        "noPasskey"
+      ]
     }
   }
 }
