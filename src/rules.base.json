@@ -1,5 +1,5 @@
 {
-  "version": 33,
+  "version": 34,
   "minAppVersion": "1.0.0",
   "updatedAt": "2026-12-09",
   "platforms": {
@@ -257,6 +257,9 @@
         "igHomeFeed",
         "igExplore",
         "igZoom"
+      ],
+      "jsAtStart": [
+        "igFeedPrune"
       ]
     },
     "youtube": {
