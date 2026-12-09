@@ -20,7 +20,8 @@
   }
   function apply() {
     killOpenApp();
-    var home = on() && isHome();
+    // Logged out, Facebook serves its login form on the home path. Never cover or restyle that.
+    var home = on() && isHome() && !document.querySelector('input[type="password"], input[name="pass"]');
     document.documentElement.classList.toggle('feedoff-home', home);
     var hint = document.getElementById(ID);
     if (home && !hint) {
