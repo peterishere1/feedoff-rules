@@ -1,5 +1,5 @@
 {
-  "version": 35,
+  "version": 36,
   "minAppVersion": "1.0.0",
   "updatedAt": "2026-12-11",
   "platforms": {
@@ -380,6 +380,12 @@
             "ytm-item-section-renderer:has(> lazy-list > ytm-ad-slot-renderer)",
             "ytm-search ytm-item-section-renderer:has(ytm-promoted-sparkles-web-renderer)"
           ]
+        },
+        "pip": {
+          "label": "Keep Picture in Picture open",
+          "detail": "Stops the player from pulling a video back out of Picture in Picture.",
+          "default": true,
+          "css": []
         }
       },
       "js": [
@@ -390,7 +396,8 @@
         "ytAdSkip"
       ],
       "jsAtStart": [
-        "ytAdPrune"
+        "ytAdPrune",
+        "ytKeepPip"
       ]
     },
     "x": {
