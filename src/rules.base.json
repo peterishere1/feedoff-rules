@@ -517,11 +517,18 @@
             "a[href*='/jobs']",
             "div[data-testid='cellInnerDiv']:has(a[href*='/i/premium'])"
           ]
+        },
+        "onevideo": {
+          "label": "One video at a time",
+          "detail": "In the full-screen video player, swiping no longer loads the next video.",
+          "default": true,
+          "css": []
         }
       },
       "js": [
         "killInstallBanner",
-        "xFollowingOnly"
+        "xFollowingOnly",
+        "xOneVideo"
       ]
     },
     "reddit": {
