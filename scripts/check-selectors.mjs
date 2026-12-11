@@ -76,6 +76,11 @@ for (const [id, platform] of Object.entries(rules.platforms)) {
   for (const step of plan.pages) {
     await page.goto(step.url, { waitUntil: 'networkidle', timeout: 60_000 }).catch(() => {});
     await page.waitForTimeout(3000);
+    // A signed-out session lands on a login page, which can contain the same containers as the real one.
+    if (plan.loginRequired && /\/(login|uas\/login|authwall|checkpoint|signin|accounts\/login)(\/|$)/.test(new URL(page.url()).pathname)) {
+      results.push({ platform: id, status: 'skipped', reason: `${step.url} redirected to a login page; login expired` });
+      continue;
+    }
     if (step.ready) {
       const ok = await page.locator(step.ready).count().catch(() => 0);
       if (!ok) {
