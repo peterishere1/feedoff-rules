@@ -1,5 +1,5 @@
 {
-  "version": 36,
+  "version": 37,
   "minAppVersion": "1.0.0",
   "updatedAt": "2026-12-11",
   "platforms": {
@@ -817,7 +817,7 @@
       "toggles": {
         "homefeed": {
           "label": "Hide News Feed",
-          "detail": "Home shows your stories and the composer, nothing to scroll. Groups, Marketplace, messages, events and profiles still work.",
+          "detail": "Home shows your stories and the composer, nothing to scroll. A Friends feed button opens Facebook's own friends-only feed. Groups, Marketplace, messages, events and profiles still work.",
           "default": true,
           "css": [
             "html.feedoff-home [data-type='vscroller'] > div[data-dcm-id]",
