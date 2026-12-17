@@ -1,7 +1,7 @@
 {
-  "version": 37,
+  "version": 38,
   "minAppVersion": "1.0.0",
-  "updatedAt": "2026-12-11",
+  "updatedAt": "2026-12-16",
   "platforms": {
     "instagram": {
       "name": "Instagram",
@@ -28,6 +28,10 @@
         {
           "match": "^/reel/[A-Za-z0-9_-]+/?",
           "note": "A single reel opened from a DM or profile stays watchable"
+        },
+        {
+          "match": "^/reels/[A-Za-z0-9_-]{9,}(/|$)",
+          "note": "Instagram also uses /reels/ID for a single reel; the bare /reels feed still goes home"
         }
       ],
       "blockRequests": [
@@ -840,6 +844,13 @@
           "css": [],
           "hideIfText": [
             {
+              "note": "Ads, in any language: only ads carry data-tracking-image-id. Collapsed, not display:none, which stops Facebook loading more posts",
+              "selector": "[data-type='vscroller'] > div[data-tracking-duration-id]:has([data-tracking-image-id])",
+              "contains": [
+                ""
+              ]
+            },
+            {
               "selector": "[data-type='vscroller'] > div[data-dcm-id]",
               "contains": [
                 "People You May Know",
@@ -860,7 +871,7 @@
               }
             },
             {
-              "selector": "[data-type='vscroller'] > div[data-dcm-id]",
+              "selector": "[data-type='vscroller'] > div[data-dcm-id], [data-type='vscroller'] > div[data-tracking-duration-id]",
               "exact": [
                 "People you may know",
                 "Personas que quizá conozcas",
