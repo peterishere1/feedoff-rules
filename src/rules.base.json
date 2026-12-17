@@ -1,5 +1,5 @@
 {
-  "version": 38,
+  "version": 39,
   "minAppVersion": "1.0.0",
   "updatedAt": "2026-12-16",
   "platforms": {
@@ -260,7 +260,8 @@
         "killInstallBanner",
         "igHomeFeed",
         "igExplore",
-        "igZoom"
+        "igZoom",
+        "igVoiceNote"
       ],
       "jsAtStart": [
         "igFeedPrune"
